@@ -1,0 +1,30 @@
+# Secrets & local config (NEVER commit tokens!)
+.env
+.env.local
+*.env
+
+# Runtime data, logs, and exchange files
+logs/
+data/
+exchange/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.jsonl
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+*.zip
+.DS_Store
+Thumbs.db
