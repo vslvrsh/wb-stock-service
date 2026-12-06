@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WB FBS Stock Sync — Монитор остатков</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --ok-border: #a7f3d0;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+      --warn-border: #fde68a;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
+      --err-border: #fecaca;
+      --info-bg: #eff6ff;
+      --info-text: #1e40af;
+      --info-border: #bfdbfe;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    .topbar {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+    .btn-secondary:hover:not(:disabled) { background: #334155; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    .banner {
+      display: none;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      border: 1px solid;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .banner.visible { display: flex; }
+    .banner.error { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
+    .banner.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .banner-title { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .badge.err { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
+    .badge.info { background: var(--info-bg); color: var(--info-text); border-color: var(--info-border); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 6px;
+    }
+    .kpi-val {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    .filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+    }
+    input[type="search"], select {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      color: var(--text);
+      background: #fff;
+    }
+    input[type="search"] { min-width: 240px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-alt);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      z-index: 1;
+    }
+    tr:hover td { background: #f8fafc; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    details summary {
+      cursor: pointer;
+      color: var(--primary);
+      font-size: 12px;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      max-height: 220px;
+      overflow: auto;
+      margin: 6px 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .meta-footer {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div>
+        <h1>WB FBS Stock Sync</h1>
+        <div class="brand-sub" id="subHeader">Загрузка состояния сервиса...</div>
+      </div>
+      <span id="topStatusBadge" class="badge info">—</span>
+    </div>
+    <div class="controls">
+      <label style="font-size:12px; color:#cbd5e1; display:flex; align-items:center; gap:5px; margin-right:6px;">
+        <input type="checkbox" id="autoRefreshChk" checked /> Автообновление (10с)
+      </label>
+      <button class="btn-secondary" id="btnDryRun" onclick="triggerSync(true)">Dry-run (без записи)</button>
+      <button class="btn-primary" id="btnSync" onclick="triggerSync(false)">Синхронизировать</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="alertBanner" class="banner">
+      <div>
+        <div class="banner-title" id="alertTitle">Требуется внимание</div>
+        <div id="alertText"></div>
+      </div>
+      <button id="btnConfirm" class="btn-danger" style="display:none;" onclick="confirmSync()">Подтвердить и применить</button>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Целевой склад</div>
+        <div class="kpi-val" id="kpiWarehouse">—</div>
+        <div class="kpi-sub" id="kpiWarehouseSub">Остальные склады не затрагиваются</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Файл выгрузки CSV</div>
+        <div class="kpi-val" id="kpiCsv">—</div>
+        <div class="kpi-sub" id="kpiCsvSub">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Обновлено на WB</div>
+        <div class="kpi-val" id="kpiUpdated">—</div>
+        <div class="kpi-sub" id="kpiUpdatedSub">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Резерв заказов FBS</div>
+        <div class="kpi-val" id="kpiOrders">—</div>
+        <div class="kpi-sub" id="kpiOrdersSub">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Проблемы / пропущено</div>
+        <div class="kpi-val" id="kpiProblems">—</div>
+        <div class="kpi-sub" id="kpiProblemsSub">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Склейка и untouched WB</div>
+        <div class="kpi-val" id="kpiMerge">—</div>
+        <div class="kpi-sub" id="kpiMergeSub">—</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="problems" onclick="switchTab('problems')">Проблемы и пропуски <span id="cntProblems"></span></button>
+          <button class="tab-btn" data-tab="updates" onclick="switchTab('updates')">Изменения остатков <span id="cntUpdates"></span></button>
+          <button class="tab-btn" data-tab="history" onclick="switchTab('history')">История прогонов</button>
+          <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">Логи WB API (маскир.)</button>
+        </div>
+        <div class="brand-sub" id="inspectRunLabel">Последний прогон</div>
+      </div>
+
+      <div class="filters-row" id="filtersRow">
+        <input type="search" id="searchInput" placeholder="Поиск по баркоду, chrtId, артикулу или причине..." oninput="renderActiveTab()" />
+        <select id="categoryFilter" onchange="renderActiveTab()">
+          <option value="all">Все категории проблем</option>
+          <option value="csv_invalid">Битые строки CSV</option>
+          <option value="csv_conflict">Конфликтные дубли CSV</option>
+          <option value="unknown_barcode">Нет в карточках WB</option>
+          <option value="multi_sku_corrupted">Битая склейка multi-SKU</option>
+          <option value="order_shortage">Дефицит (заказы > полки)</option>
+          <option value="wb_api_error">Ошибки WB API</option>
+          <option value="warning">Предупреждения (дубли)</option>
+        </select>
+      </div>
+
+      <div class="table-wrap" id="tabContent"></div>
+    </section>
+
+    <div class="meta-footer">
+      <span id="footerRunMeta">—</span>
+      <span>Безопасность: Authorization headers в логах и БД строго замаскированы (***REDACTED***)</span>
+    </div>
+  </main>
+
+  <script>
+    const STATUS_META = {
+      success: { label: "Успешно", cls: "ok" },
+      skipped_unchanged: { label: "Актуально (без изменений)", cls: "ok" },
+      dry_run: { label: "Dry-run (проверка)", cls: "info" },
+      partial: { label: "Частично (есть пропуски API)", cls: "warn" },
+      halted_stale: { label: "СТОП: файл устарел (>1ч)", cls: "err" },
+      halted_missing: { label: "СТОП: файл не найден", cls: "err" },
+      halted_confirmation: { label: "ПАУЗА: нужно подтверждение", cls: "err" },
+      halted_auth: { label: "СТОП: ошибка токена", cls: "err" },
+      error: { label: "Ошибка прогона", cls: "err" },
+      starting: { label: "Запуск...", cls: "info" },
+    };
+
+    const CAT_LABELS = {
+      csv_invalid: "Битый CSV",
+      csv_conflict: "Конфликт дубля",
+      unknown_barcode: "Нет в WB",
+      multi_sku_corrupted: "Битая склейка",
+      order_shortage: "Дефицит заказов",
+      wb_api_error: "Ошибка WB API",
+      warning: "Дубликат (warn)",
+    };
+
+    let state = {
+      activeTab: "problems",
+      statusPayload: null,
+      inspectedRun: null,
+      runs: [],
+      logs: [],
+    };
+
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return "—";
+      try {
+        return new Date(iso).toLocaleString("ru-RU");
+      } catch {
+        return iso;
+      }
+    }
+
+    function fmtAge(sec) {
+      if (sec == null) return "—";
+      if (sec < 60) return `${Math.round(sec)} сек`;
+      if (sec < 3600) return `${Math.floor(sec / 60)} мин`;
+      return `${(sec / 3600).toFixed(1)} ч`;
+    }
+
+    async function fetchJson(url, opts) {
+      const resp = await fetch(url, opts);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+      return data;
+    }
+
+    async function refreshAll(keepInspected = false) {
+      try {
+        const statusData = await fetchJson("/api/status");
+        state.statusPayload = statusData;
+        if (!keepInspected || !state.inspectedRun) {
+          state.inspectedRun = statusData.latest_run;
+        }
+        renderHeaderAndKpis();
+        if (state.activeTab === "history") {
+          const r = await fetchJson("/api/runs?limit=40");
+          state.runs = r.runs || [];
+        } else if (state.activeTab === "logs") {
+          const l = await fetchJson("/api/logs?limit=60");
+          state.logs = l.logs || [];
+        }
+        renderActiveTab();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function triggerSync(dryRun) {
+      setButtonsBusy(true);
+      try {
+        const res = await fetchJson("/api/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dry_run: dryRun, force: true, ignore_stale: false }),
+        });
+        state.inspectedRun = res.run;
+        await refreshAll(false);
+      } catch (e) {
+        alert("Ошибка запуска: " + e.message);
+      } finally {
+        setButtonsBusy(false);
+      }
+    }
+
+    async function confirmSync() {
+      if (!confirm("Подтвердить применение остатков на WB несмотря на сработавший стоп-кран?")) return;
+      setButtonsBusy(true);
+      try {
+        const res = await fetchJson("/api/confirm", { method: "POST" });
+        state.inspectedRun = res.run;
+        await refreshAll(false);
+      } catch (e) {
+        alert("Ошибка подтверждения: " + e.message);
+      } finally {
+        setButtonsBusy(false);
+      }
+    }
+
+    function setButtonsBusy(busy) {
+      document.getElementById("btnSync").disabled = busy;
+      document.getElementById("btnDryRun").disabled = busy;
+      document.getElementById("btnConfirm").disabled = busy;
+    }
+
+    async function inspectRun(runId) {
+      const detail = await fetchJson(`/api/runs/${runId}`);
+      state.inspectedRun = detail;
+      switchTab("problems");
+    }
+
+    async function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+      document.getElementById("filtersRow").style.display = tab === "problems" || tab === "updates" ? "flex" : "none";
+      document.getElementById("categoryFilter").style.display = tab === "problems" ? "inline-block" : "none";
+
+      if (tab === "history") {
+        const r = await fetchJson("/api/runs?limit=40");
+        state.runs = r.runs || [];
+      } else if (tab === "logs") {
+        const l = await fetchJson("/api/logs?limit=60");
+        state.logs = l.logs || [];
+      }
+      renderActiveTab();
+    }
+
+    function renderHeaderAndKpis() {
+      const payload = state.statusPayload;
+      if (!payload) return;
+      const svc = payload.service;
+      const lf = payload.live_file;
+      const run = state.inspectedRun;
+      const latest = payload.latest_run;
+
+      const statusKey = latest ? latest.status : "starting";
+      const meta = STATUS_META[statusKey] || { label: statusKey, cls: "info" };
+
+      const badge = document.getElementById("topStatusBadge");
+      badge.className = `badge ${meta.cls}`;
+      badge.textContent = svc.is_syncing ? "Синхронизация..." : meta.label;
+
+      document.title = meta.cls === "err"
+        ? `[! СТОП] WB FBS Stock Sync`
+        : `WB FBS Stock Sync — Монитор остатков`;
+
+      document.getElementById("subHeader").textContent =
+        `Интервал: ${svc.sync_interval_sec}с · Watch CSV: ${svc.file_watch_poll_sec}с · Резерв заказов: ${svc.reserve_unshipped_orders ? "ВКЛ" : "ВЫКЛ"} · Внешние алерты: ${svc.alerts_configured ? "ВКЛ" : "только UI/health"}`;
+
+      // Alert Banner
+      const banner = document.getElementById("alertBanner");
+      const btnConfirm = document.getElementById("btnConfirm");
+      if (latest && (meta.cls === "err" || latest.status === "partial")) {
+        banner.className = `banner visible ${meta.cls === "err" ? "error" : "warn"}`;
+        document.getElementById("alertTitle").textContent =
+          latest.status === "halted_confirmation"
+            ? "Сервис на паузе: сработал защитный стоп-кран"
+            : meta.label;
+        document.getElementById("alertText").textContent = latest.alert_message || "Проверьте детали в таблице ниже.";
+        btnConfirm.style.display = latest.confirmation_required ? "inline-block" : "none";
+      } else {
+        banner.className = "banner";
+        btnConfirm.style.display = "none";
+      }
+
+      // KPIs
+      document.getElementById("kpiWarehouse").textContent = (run && run.warehouse_name) || svc.warehouse_name;
+      document.getElementById("kpiWarehouseSub").textContent = run && run.warehouse_id
+        ? `ID: ${run.warehouse_id} · чужие склады не трогаем`
+        : "Ожидание определения ID склада";
+
+      document.getElementById("kpiCsv").textContent = lf.exists ? `${fmtAge(lf.age_seconds)}` : "НЕТ ФАЙЛА";
+      document.getElementById("kpiCsvSub").textContent = lf.exists
+        ? `Строк CSV: ${run ? run.total_csv_rows : "?"} · валидных: ${run ? run.valid_csv_barcodes : "?"}`
+        : `Ожидается: ${lf.path}`;
+
+      document.getElementById("kpiUpdated").textContent = run ? `${run.updated_count} / ${run.unchanged_count}` : "—";
+      document.getElementById("kpiUpdatedSub").textContent = run
+        ? `изменено / без изм. · ${run.duration_ms} мс · ${run.api_requests_count} HTTP`
+        : "Нет завершённых прогонов";
+
+      document.getElementById("kpiOrders").textContent = run ? `${run.unshipped_orders_count}` : "—";
+      document.getElementById("kpiOrdersSub").textContent = run
+        ? `SKU с резервом: ${run.unshipped_orders_chrt_count} · дефицит: ${run.shortage_warnings_count}`
+        : "new + confirm на целевом складе";
+
+      const probCount = run ? ((run.failed_items || []).length + (run.warnings || []).length) : 0;
+      document.getElementById("kpiProblems").textContent = run ? `${probCount}` : "—";
+      document.getElementById("kpiProblemsSub").textContent = run
+        ? `битых CSV: ${run.csv_bad_rows_count}, нет в WB: ${run.unknown_barcodes_count}, API err: ${run.api_failed_count}`
+        : "—";
+
+      document.getElementById("kpiMerge").textContent = run
+        ? `${run.multi_sku_merged_count} / ${run.wb_only_untouched_count}`
+        : "—";
+      document.getElementById("kpiMergeSub").textContent = "сложено multi-SKU / не тронуто WB-only";
+
+      document.getElementById("cntProblems").textContent = run ? `(${probCount})` : "";
+      document.getElementById("cntUpdates").textContent = run ? `(${(run.updated_items || []).length})` : "";
+      document.getElementById("inspectRunLabel").textContent = run
+        ? `Прогон #${run.run_id || "?"} (${run.trigger}) · ${fmtTime(run.finished_at)}`
+        : "Нет прогонов";
+      document.getElementById("footerRunMeta").textContent = run
+        ? `Хеш файла: ${(run.file_hash || "—").slice(0, 12)} · Старт: ${fmtTime(run.started_at)}`
+        : "Ожидание первого запуска";
+    }
+
+    function renderActiveTab() {
+      const box = document.getElementById("tabContent");
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const run = state.inspectedRun;
+
+      if (state.activeTab === "problems") {
+        if (!run) {
+          box.innerHTML = `<div class="empty-state">Нет данных прогона</div>`;
+          return;
+        }
+        const catFilter = document.getElementById("categoryFilter").value;
+        const rows = [];
+        for (const item of (run.failed_items || [])) {
+          rows.push(item);
+        }
+        for (const w of (run.warnings || [])) {
+          rows.push({
+            category: "warning",
+            barcode: w.barcode,
+            chrt_id: null,
+            raw_value: w.raw_value,
+            reason: w.reason,
+            line_number: w.line_number,
+          });
+        }
+
+        const filtered = rows.filter(r => {
+          if (catFilter !== "all" && r.category !== catFilter) return false;
+          if (!q) return true;
+          return `${r.barcode} ${r.chrt_id || ""} ${r.raw_value} ${r.reason} ${r.category}`.toLowerCase().includes(q);
+        });
+
+        if (!filtered.length) {
+          box.innerHTML = `<div class="empty-state">Проблемных позиций по выбранному фильтру нет.</div>`;
+          return;
+        }
+
+        box.innerHTML = `<table>
+          <thead><tr><th>Категория</th><th>Баркод(ы)</th><th>chrtId</th><th>Строка</th><th>Значение</th><th>Причина</th></tr></thead>
+          <tbody>${filtered.map(r => `<tr>
+            <td><span class="badge ${r.category === "warning" || r.category === "order_shortage" ? "warn" : "err"}">${esc(CAT_LABELS[r.category] || r.category)}</span></td>
+            <td class="mono">${esc(r.barcode || "—")}</td>
+            <td class="mono num">${esc(r.chrt_id ?? "—")}</td>
+            <td class="num">${esc(r.line_number ?? "—")}</td>
+            <td class="mono">${esc(r.raw_value || "—")}</td>
+            <td>${esc(r.reason)}</td>
+          </tr>`).join("")}</tbody>
+        </table>`;
+        return;
+      }
+
+      if (state.activeTab === "updates") {
+        if (!run || !(run.updated_items || []).length) {
+          box.innerHTML = `<div class="empty-state">В этом прогоне не было расхождений для отправки на WB.</div>`;
+          return;
+        }
+        const items = run.updated_items.filter(it => {
+          if (!q) return true;
+          return `${it.chrt_id} ${it.vendor_code} ${(it.barcodes || []).join(" ")} ${it.error || ""}`.toLowerCase().includes(q);
+        });
+        if (!items.length) {
+          box.innerHTML = `<div class="empty-state">Ничего не найдено по запросу.</div>`;
+          return;
+        }
+        box.innerHTML = `<table>
+          <thead><tr><th>chrtId</th><th>Артикул (размер)</th><th>Баркод(ы)</th><th>CSV</th><th>Резерв</th><th>Было → Стало (WB)</th><th>Статус</th></tr></thead>
+          <tbody>${items.slice(0, 500).map(it => `<tr>
+            <td class="mono num">${esc(it.chrt_id)}</td>
+            <td><strong>${esc(it.vendor_code)}</strong> <span class="brand-sub">${esc(it.tech_size)}</span></td>
+            <td class="mono">${esc((it.barcodes || []).join(", "))}</td>
+            <td class="num">${esc(it.csv_amount)}</td>
+            <td class="num">${it.reserved_orders ? `-${esc(it.reserved_orders)}` : "0"}</td>
+            <td class="num"><strong>${it.previous_wb_amount ?? "?"} → ${esc(it.target_amount)}</strong></td>
+            <td><span class="badge ${it.status === "failed" ? "err" : (it.status === "dry_run" ? "info" : "ok")}">${esc(it.status)}</span>${it.error ? `<div class="brand-sub">${esc(it.error)}</div>` : ""}</td>
+          </tr>`).join("")}</tbody>
+        </table>`;
+        return;
+      }
+
+      if (state.activeTab === "history") {
+        if (!state.runs.length) {
+          box.innerHTML = `<div class="empty-state">История прогонов пуста.</div>`;
+          return;
+        }
+        box.innerHTML = `<table>
+          <thead><tr><th>ID</th><th>Время</th><th>Триггер</th><th>Статус</th><th>Обновлено</th><th>Без изм.</th><th>Ошибок/проп.</th><th>Запросов</th><th>Примечание</th></tr></thead>
+          <tbody>${state.runs.map(r => {
+            const m = STATUS_META[r.status] || { label: r.status, cls: "info" };
+            return `<tr style="cursor:pointer" onclick="inspectRun(${r.run_id})">
+              <td class="num"><strong>#${r.run_id}</strong></td>
+              <td class="num">${esc(fmtTime(r.finished_at))}</td>
+              <td>${esc(r.trigger)}</td>
+              <td><span class="badge ${m.cls}">${esc(m.label)}</span></td>
+              <td class="num">${esc(r.updated_count)}</td>
+              <td class="num">${esc(r.unchanged_count)}</td>
+              <td class="num">${esc(r.csv_bad_rows_count + r.unknown_barcodes_count + r.api_failed_count)}</td>
+              <td class="num">${esc(r.api_requests_count)} (${esc(r.duration_ms)} мс)</td>
+              <td>${esc(r.alert_message || "—")}</td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table>`;
+        return;
+      }
+
+      if (state.activeTab === "logs") {
+        if (!state.logs.length) {
+          box.innerHTML = `<div class="empty-state">Записей в logs/wb_api.jsonl пока нет.</div>`;
+          return;
+        }
+        box.innerHTML = `<table>
+          <thead><tr><th>Время (UTC)</th><th>Запрос</th><th>Попытка</th><th>Статус</th><th>мс</th><th>Детали (токены замаскированы)</th></tr></thead>
+          <tbody>${state.logs.map(l => {
+            const st = l.response ? l.response.status : null;
+            const cls = st && st < 300 ? "ok" : (st && st < 500 ? "warn" : "err");
+            return `<tr>
+              <td class="mono num">${esc((l.ts || "").replace("T", " ").slice(0, 19))}</td>
+              <td class="mono"><strong>${esc(l.method)}</strong> ${esc(l.url)}</td>
+              <td class="num">${esc(l.attempt)}</td>
+              <td><span class="badge ${cls}">${esc(st ?? "NET_ERR")}</span></td>
+              <td class="num">${esc(l.duration_ms)}</td>
+              <td>
+                <details>
+                  <summary>Заголовки и payload</summary>
+                  <pre>${esc(JSON.stringify(l, null, 2))}</pre>
+                </details>
+              </td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table>`;
+      }
+    }
+
+    refreshAll();
+    setInterval(() => {
+      if (document.getElementById("autoRefreshChk").checked) {
+        refreshAll(state.inspectedRun && state.statusPayload && state.statusPayload.latest_run && state.inspectedRun.run_id !== state.statusPayload.latest_run.run_id);
+      }
+    }, 10000);
+  </script>
+</body>
+</html>
