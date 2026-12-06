@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -113,11 +114,16 @@ def create_app(
             if api_logger is None:
                 runtime.api_logger.close()
 
-    app = FastAPI(
-        title="WB FBS Stock Sync Service",
-        version="1.0.0",
-        lifespan=lifespan,
-    )
+    app_kwargs: dict[str, Any] = {
+        "title": "WB FBS Stock Sync Service",
+        "version": "1.0.0",
+        "lifespan": lifespan,
+    }
+    # FastAPI >=0.165 native telemetry breaks under older global opentelemetry-api installs
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        app_kwargs["telemetry"] = {"tracing": False, "metrics": False, "logs": False}
+
+    app = FastAPI(**app_kwargs)
     app.state.runtime = runtime
 
     @app.get("/", include_in_schema=False)
