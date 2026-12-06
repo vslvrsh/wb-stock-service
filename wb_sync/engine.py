@@ -361,7 +361,7 @@ class SyncEngine:
                 )
 
             # 7. Safety confirmation guardrails before writing (row collapse or mass zeroing)
-            if not confirm and not force and not dry_run:
+            if not confirm and not dry_run:
                 guard_reasons: list[str] = []
                 baseline = self.store.get_latest_healthy_baseline()
                 if baseline is not None:
