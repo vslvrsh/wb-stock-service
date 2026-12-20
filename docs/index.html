@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WB FBS Stock Sync — Интерактивное демо монитора</title>
+  <link rel="stylesheet" href="./demo.css" />
+</head>
+<body>
+  <div class="demo-ribbon">
+    <span>Интерактивное демо <strong>wb-stock-service</strong> (работает в браузере на тестовых данных, без Docker)</span>
+    <a href="https://github.com/vslvrsh/wb-stock-service" target="_blank" rel="noopener">Исходный код на GitHub →</a>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div>
+        <h1>WB FBS Stock Sync — Монитор остатков</h1>
+        <div class="brand-sub" id="subHeader">Интервал: 300с · Watch CSV: 5с · Резерв заказов: ВКЛ · Внешние алерты: ВКЛ</div>
+      </div>
+      <span class="badge ok" id="topStatusBadge">Успешно</span>
+    </div>
+    <div class="controls">
+      <button class="btn-primary" id="btnSync">Синхронизировать</button>
+      <button class="btn-secondary" id="btnDryRun">Проверить (dry-run)</button>
+      <button class="btn-warn" id="btnSimulateStop">Симулировать стоп-кран</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="banner error" id="alertBanner">
+      <div>
+        <div class="banner-title" id="alertTitle">Сервис на паузе: сработал защитный стоп-кран</div>
+        <div id="alertText"></div>
+      </div>
+      <button class="btn-danger" id="btnConfirm">Подтвердить и применить</button>
+    </section>
+
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi-label">Целевой склад WB</span>
+        <strong id="kpiWarehouse">Основной склад</strong>
+        <span class="kpi-sub" id="kpiWarehouseSub">ID: 507142 · чужие склады не трогаем</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Свежесть stocks.csv</span>
+        <strong id="kpiCsv">42 сек</strong>
+        <span class="kpi-sub" id="kpiCsvSub">Строк CSV: 1 248 · валидных: 1 241</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Обновлено / без изм.</span>
+        <strong id="kpiUpdated">148 / 455</strong>
+        <span class="kpi-sub" id="kpiUpdatedSub">батч PUT ≤ 1000 · 1 420 мс · 5 HTTP</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Резерв FBS-заказов</span>
+        <strong id="kpiOrders">29</strong>
+        <span class="kpi-sub" id="kpiOrdersSub">SKU с резервом: 18 · дефицит: 2</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Проблемные позиции</span>
+        <strong id="kpiProblems">7</strong>
+        <span class="kpi-sub" id="kpiProblemsSub">битых CSV: 4, нет в WB: 2, дефицит: 1</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Multi-SKU / WB-only</span>
+        <strong id="kpiMerge">14 / 21</strong>
+        <span class="kpi-sub">сложено multi-SKU / не тронуто WB-only</span>
+      </article>
+    </section>
+
+    <section class="panel">
+      <div class="tabs-bar">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="problems">Проблемные позиции <span id="cntProblems"></span></button>
+          <button class="tab-btn" data-tab="updates">Обновления WB <span id="cntUpdates"></span></button>
+          <button class="tab-btn" data-tab="history">История прогонов</button>
+          <button class="tab-btn" data-tab="logs">Логи WB API (JSONL)</button>
+        </div>
+        <div class="run-meta" id="inspectRunLabel">Прогон #14 (scheduled)</div>
+      </div>
+
+      <div class="filters" id="filtersRow">
+        <input type="search" id="searchInput" placeholder="Поиск по баркоду, артикулу, причине..." />
+        <select id="categoryFilter">
+          <option value="all">Все категории</option>
+          <option value="csv_bad_row">Битые строки CSV</option>
+          <option value="unknown_barcode">Нет в карточках WB</option>
+          <option value="order_shortage">Дефицит заказов</option>
+          <option value="warning">Дубликаты (warn)</option>
+        </select>
+      </div>
+
+      <div class="table-wrap" id="tabContent"></div>
+    </section>
+  </main>
+
+  <script src="./demo.js"></script>
+</body>
+</html>
